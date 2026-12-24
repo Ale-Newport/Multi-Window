@@ -31,11 +31,11 @@ vec3 grain(vec3 c, vec2 w) {
 `;
 
 export const QUAD_VS = /* glsl */ `#version 300 es
+layout(location=0) in vec2 q;
 uniform vec4 uView;
 out vec2 vW;
 out vec2 vUv;
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vUv = q;
   vW = uView.xy + vec2(q.x, 1. - q.y) * uView.zw;
   gl_Position = vec4(q * 2. - 1., 0., 1.);

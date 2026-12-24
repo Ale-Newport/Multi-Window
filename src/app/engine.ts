@@ -102,6 +102,7 @@ export class Engine {
   private peeked = false;
   private blindFor = 0;
   private raf = 0;
+  private started = false;
   private failures = 0;
   private place: { x: number; y: number } | null = load<{ x: number; y: number } | null>('place', null, 'session');
 
@@ -114,8 +115,11 @@ export class Engine {
   ) {}
 
   static async boot(opts: BootOptions): Promise<Engine> {
-    const id = await claimId(load<string | null>('id', null, 'session'));
+    const was = load<string | null>('id', null, 'session');
+    const id = await claimId(was);
     save('id', id, 'session');
+    // Pop-ups start with a copy of their opener's session: do not take its place on the map too.
+    if (id !== was) save('place', null, 'session');
     const bus = new Bus(id);
     const zero = { x: 0, y: 0, w: 1, h: 1 };
     const me: Presence = {
@@ -208,6 +212,7 @@ export class Engine {
     await new Promise((r) => setTimeout(r, 60));
     this.me.print = this.uniquePrint();
     save('print', this.me.print, 'session');
+    if (this.settings.manual) this.place ??= this.besideOthers();
     reg.announce();
     this.election.setEligible(this.me.visible);
 
@@ -215,6 +220,7 @@ export class Engine {
     window.addEventListener('pagehide', this.onHide);
     window.addEventListener('pageshow', this.onShow);
     window.addEventListener('focus', this.onFocus);
+    this.started = true;
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -439,7 +445,7 @@ export class Engine {
     this.quality.force(s.quality);
     this.fx.reduced = this.reduced;
     if (this.ctx) this.ctx.relaxed = s.relaxed;
-    if (s.manual && !this.place) this.place = this.defaultPlace();
+    if (s.manual && this.started) this.place ??= this.inLine();
     if (share) this.bus.send({ type: 'settings', from: this.me.id, json: JSON.stringify(s) });
     this.emit({ type: 'settings' });
   }
@@ -481,7 +487,16 @@ export class Engine {
     this.place = { x, y };
     save('place', this.place, 'session');
   }
-  private defaultPlace() {
+  /** Everybody switches to manual at once, so everybody has to reach the same answer alone. */
+  private inLine() {
+    let x = 0;
+    for (const { p } of this.reg.all()) {
+      if (p.id === this.me.id) break;
+      if (p.visible) x += p.view.w + 16;
+    }
+    return { x, y: 0 };
+  }
+  private besideOthers() {
     const others = this.reg.all().filter((q) => q.p.id !== this.me.id && q.p.visible);
     if (!others.length) return { x: 0, y: 0 };
     const u = union(others.map((q) => q.p.view));
@@ -658,11 +673,13 @@ export class Engine {
     this.frameDt = dt;
     try {
       this.tick(dt);
-      this.failures = 0;
+      // Fade rather than reset: on fast displays only every other frame runs the simulation.
+      this.failures = Math.max(0, this.failures - 0.25);
     } catch (error) {
       console.error('[knothole] frame failed', error);
       // One bad frame is survivable; a stuck world is not.
-      if (++this.failures === 30) {
+      if (++this.failures >= 30) {
+        this.failures = 0;
         this.emit({ type: 'error', error });
         if (this.isHost) this.become(this.exp.id, cx(this.me.view), cy(this.me.view), true);
       }

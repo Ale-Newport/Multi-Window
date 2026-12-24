@@ -45,7 +45,7 @@ class GlBackend implements Backend {
   private shape!: Program;
   private wall!: Program;
   private wipe!: Program;
-  private empty!: WebGLVertexArrayObject;
+  private quad!: WebGLVertexArrayObject;
   private vao!: WebGLVertexArrayObject;
   private buf!: WebGLBuffer;
   private bufSize = 0;
@@ -98,7 +98,13 @@ class GlBackend implements Backend {
     this.shape = this.program(SHAPE_VS, SHAPE_FS);
     this.wall = this.program(QUAD_VS, WALL_FS);
     this.wipe = this.program(QUAD_VS, WIPE_FS);
-    this.empty = gl.createVertexArray()!;
+    // A real corner attribute: desktop GL drivers emulate a missing attribute 0, slowly.
+    this.quad = gl.createVertexArray()!;
+    gl.bindVertexArray(this.quad);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     this.vao = gl.createVertexArray()!;
     this.buf = gl.createBuffer()!;
     this.bufSize = 0;
@@ -161,7 +167,7 @@ class GlBackend implements Backend {
       gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
 
       gl.blendFunc(gl.ONE, gl.ZERO);
-      gl.bindVertexArray(this.empty);
+      gl.bindVertexArray(this.quad);
       this.common(this.back, f, hole.print);
       gl.uniform1i(this.back.u.uMode!, d.back);
       gl.uniform1i(this.back.u.uFieldN!, d.fieldCount);
@@ -184,7 +190,7 @@ class GlBackend implements Backend {
       }
     }
     gl.disable(gl.SCISSOR_TEST);
-    gl.bindVertexArray(this.empty);
+    gl.bindVertexArray(this.quad);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     if (f.wipe && this.old) {

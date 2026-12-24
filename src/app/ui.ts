@@ -298,7 +298,7 @@ export class UI {
       window.moveTo(x, y);
     };
     requestAnimationFrame(tick);
-    const stop = h('button', { class: 'open', onclick: () => ((this.following = false), stop.remove(), this.root.classList.remove('follow')) }, 'Hold still');
+    const stop = h('button', { class: 'open still', onclick: () => ((this.following = false), stop.remove(), this.root.classList.remove('follow')) }, 'Hold still');
     this.bar.append(stop);
   }
 
@@ -852,6 +852,7 @@ export class UI {
     const css = (r: Rect) => `left:${(((r.x - box.x) / box.w) * 100).toFixed(2)}%;top:${(((r.y - box.y) / box.h) * 100).toFixed(2)}%;width:${((r.w / box.w) * 100).toFixed(2)}%;height:${((r.h / box.h) * 100).toFixed(2)}%`;
     this.map.style.aspectRatio = `${box.w} / ${box.h}`;
     this.map.classList.toggle('manual', manual);
+    const focused = this.map.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.k : undefined;
     this.map.replaceChildren(
       ...(manual ? [] : e.screens.rects.map((r) => h('div', { class: 'screen', style: css(r) }))),
       ...e.aps.map((a, i) => {
@@ -861,18 +862,22 @@ export class UI {
           'div',
           {
             class: 'win',
+            'data-k': `map-${a.id}`,
             style: `${css(a.view)};background:${p.paper};color:${p.line}`,
             ...(manual ? { tabindex: 0, role: 'group', 'aria-label': `Window ${i + 1}${mine ? ', this one' : ''}. Arrow keys move it.` } : {}),
           },
           mine ? 'this one' : '',
         );
         if (manual && a.kind === 'window') {
+          // The map redraws ten times a second; the window may have moved since.
+          const here = () => e.aps.find((q) => q.id === a.id)?.view ?? a.view;
           el.addEventListener('pointerdown', (ev) => {
             el.setPointerCapture(ev.pointerId);
             this.map.dataset.busy = '1';
             const scale = box.w / this.map.clientWidth;
+            const from = { ...here() };
             const move = (m: PointerEvent) => {
-              const r = { ...a.view, x: a.view.x + (m.clientX - ev.clientX) * scale, y: a.view.y + (m.clientY - ev.clientY) * scale };
+              const r = { ...from, x: from.x + (m.clientX - ev.clientX) * scale, y: from.y + (m.clientY - ev.clientY) * scale };
               el.style.cssText = `${css(r)};background:${p.paper};color:${p.line}`;
               e.arrange(a.win, r.x, r.y);
             };
@@ -889,12 +894,13 @@ export class UI {
             const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
             if (!d) return;
             ev.preventDefault();
-            e.arrange(a.win, a.view.x + d[0]! * 24, a.view.y + d[1]! * 24);
+            e.arrange(a.win, here().x + d[0]! * 24, here().y + d[1]! * 24);
           });
         }
         return el;
       }),
     );
+    if (focused) this.map.querySelector<HTMLElement>(`[data-k="${CSS.escape(focused)}"]`)?.focus();
   }
 
   // ----------------------------------------------------------------- messages

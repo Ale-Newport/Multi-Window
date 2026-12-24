@@ -1,0 +1,35 @@
+import { defineConfig } from '@playwright/test';
+
+const PORT = 4173;
+const mac = process.platform === 'darwin';
+const only = (...names: string[]) => names.map((n) => `**/${n}.spec.ts`);
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
+  retries: process.env.CI ? 2 : 0,
+  timeout: 30_000,
+  expect: { timeout: 8000 },
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: `http://localhost:${PORT}/Multi-Window/`, trace: 'retain-on-failure' },
+  // The production build, under the same sub-path as on GitHub Pages.
+  webServer: {
+    command: `npx vite build --logLevel warn && npx vite preview --base /Multi-Window/ --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}/Multi-Window/`,
+    reuseExistingServer: !process.env.CI,
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        browserName: 'chromium',
+        channel: 'chromium', // the full browser, whose windows have real positions
+        viewport: null,
+        launchOptions: { args: ['--screen-info={1600x1000}', '--enable-gpu', mac ? '--use-angle=metal' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] },
+      },
+    },
+    { name: 'firefox', testMatch: only('start', 'solo', 'together'), use: { browserName: 'firefox' } },
+    { name: 'webkit', testMatch: only('start', 'solo', 'together'), use: { browserName: 'webkit' } },
+  ],
+});

@@ -908,6 +908,14 @@ small {
 .tiny .center {
   display: none;
 }
+.child.follow .open.still {
+  display: block;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: auto;
+  padding: 0 18px;
+  border-radius: 999px;
+}
 .follow .center,
 .follow .title,
 .follow .right {
