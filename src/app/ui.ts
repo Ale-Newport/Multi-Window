@@ -118,10 +118,12 @@ export class UI {
     this.index.append(
       h('div', { class: 'index-in' }, h('button', { class: 'round dismiss', 'aria-label': 'Close', onclick: () => this.index.close() }, icon(ICONS.close)), group('world', 'Places to play'), group('game', 'Games to win')),
     );
-    for (const d of [this.index, this.sheet])
+    for (const d of [this.index, this.sheet]) {
       d.addEventListener('click', (ev) => {
         if (ev.target === d) d.close();
       });
+      d.addEventListener('close', () => this.hostToasts());
+    }
   }
 
   // ------------------------------------------------------------------ landing
@@ -680,6 +682,7 @@ export class UI {
   private openSheet() {
     this.fillSheet();
     if (!this.sheet.open) this.sheet.showModal();
+    this.hostToasts();
   }
 
   private fillSheet() {
@@ -826,6 +829,7 @@ export class UI {
         ),
       ),
     );
+    this.hostToasts();
     this.mapKey = '';
     this.drawMap();
     if (keep) this.sheet.querySelector<HTMLElement>(`[data-k="${CSS.escape(keep)}"]`)?.focus();
@@ -840,7 +844,7 @@ export class UI {
   private drawMap() {
     const { e } = this;
     const manual = e.settings.manual;
-    const key = JSON.stringify([e.aps.map((a) => [a.id, a.view, a.print]), manual]);
+    const key = JSON.stringify([e.aps.map((a) => [a.id, a.view, a.print]), manual, e.screens.rects]);
     if (key === this.mapKey || this.map.dataset.busy) return;
     this.mapKey = key;
     const views = e.aps.map((a) => a.view);
@@ -936,7 +940,14 @@ export class UI {
       h('button', { class: 'x', 'aria-label': 'Dismiss', onclick: () => el.remove() }, icon(ICONS.close)),
     );
     this.toasts.replaceChildren(el);
+    this.hostToasts();
     if (ms || actions.length) setTimeout(() => el.remove(), ms || 14_000);
+  }
+
+  /** An open dialog makes the rest of the page inert, so messages have to move inside it. */
+  private hostToasts() {
+    const host = this.sheet.open ? this.sheet : this.index.open ? this.index : this.root;
+    if (this.toasts.parentElement !== host) host.append(this.toasts);
   }
 
   private say(text: string) {

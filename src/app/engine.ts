@@ -221,6 +221,7 @@ export class Engine {
     window.addEventListener('pageshow', this.onShow);
     window.addEventListener('focus', this.onFocus);
     this.started = true;
+    this.screens.onchange = () => this.rebuildSpace(true);
     this.raf = requestAnimationFrame(this.frame);
   }
 

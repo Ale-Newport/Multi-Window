@@ -36,6 +36,8 @@ class LoopSim extends ToySim {
   private nextBall = 0;
   private rest = new Map<number, number>();
   private poseKey = '';
+  /** Where each portal sits in its window, and where that last put it. */
+  private seats = new Map<number, { ap: string; fx: number; fy: number; x: number; y: number }>();
 
   constructor(c: SimCtx, fresh: boolean) {
     super(c, { gravity: 900, bounce: 0.35 });
@@ -89,6 +91,25 @@ class LoopSim extends ToySim {
     }
   }
 
+  /** Portals ride too, so a loop that works keeps working when a window moves. */
+  private seat() {
+    const { w, aps } = this.c;
+    const doors = w.of(Kind.Portal);
+    for (const id of this.seats.keys()) if (!doors.some((p) => p.id === id)) this.seats.delete(id);
+    for (const p of doors) {
+      const was = this.seats.get(p.id);
+      const home = was && aps.find((a) => a.id === was.ap);
+      if (was && home && was.x === p.x && was.y === p.y) {
+        p.x = was.x = home.view.x + was.fx * home.view.w;
+        p.y = was.y = home.view.y + was.fy * home.view.h;
+        continue;
+      }
+      // New, dragged somewhere else, or its window is gone.
+      const near = aps.find((a) => contains(a.view, p.x, p.y));
+      if (near) this.seats.set(p.id, { ap: near.id, fx: (p.x - near.view.x) / near.view.w, fy: (p.y - near.view.y) / near.view.h, x: p.x, y: p.y });
+    }
+  }
+
   /** The hopper and cup ride on their windows. */
   private attach() {
     const { w } = this.c;
@@ -131,6 +152,7 @@ class LoopSim extends ToySim {
   override step(dt: number) {
     const { w, t, fx, rand } = this.c;
     this.attach();
+    this.seat();
     super.step(dt);
     const hop = w.of(Kind.Source)[0];
     const cup = w.of(Kind.Goal)[0];
@@ -177,6 +199,7 @@ export const loop: Experience = {
     'A portal keeps speed but turns direction: fall fast into one and you shoot out of the next.',
     'Drag a portal to move it. Double-tap to turn it.',
     'With several windows, the cup sits in a different one. You can also stack the windows and skip the portals.',
+    'Everything rides along when you move a window.',
   ],
   kind: 'game',
   needs: 1,

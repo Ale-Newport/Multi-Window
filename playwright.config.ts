@@ -4,6 +4,17 @@ const PORT = 4173;
 const mac = process.platform === 'darwin';
 const only = (...names: string[]) => names.map((n) => `**/${n}.spec.ts`);
 
+/** Full browsers, whose windows have real positions on a virtual 1600 × 1000 screen. */
+const desktop = (channel: string) => ({
+  name: channel,
+  use: {
+    browserName: 'chromium' as const,
+    channel,
+    viewport: null,
+    launchOptions: { args: ['--screen-info={1600x1000}', '--enable-gpu', mac ? '--use-angle=metal' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] },
+  },
+});
+
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
@@ -20,15 +31,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   projects: [
-    {
-      name: 'chromium',
-      use: {
-        browserName: 'chromium',
-        channel: 'chromium', // the full browser, whose windows have real positions
-        viewport: null,
-        launchOptions: { args: ['--screen-info={1600x1000}', '--enable-gpu', mac ? '--use-angle=metal' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] },
-      },
-    },
+    desktop('chromium'),
+    // Installed browsers, on request: BRANDED=1 npm run test:e2e -- --project=chrome
+    ...(process.env.BRANDED ? [desktop('chrome'), desktop('msedge')] : []),
     { name: 'firefox', testMatch: only('start', 'solo', 'together'), use: { browserName: 'firefox' } },
     { name: 'webkit', testMatch: only('start', 'solo', 'together'), use: { browserName: 'webkit' } },
   ],

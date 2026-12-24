@@ -405,7 +405,8 @@ input[type='range']::-moz-range-thumb {
   margin-top: 6px;
 }
 .toasts {
-  position: absolute;
+  pointer-events: none;
+  position: fixed;
   inset: auto 0 calc(max(var(--gap), env(safe-area-inset-bottom)) + 10px);
   display: grid;
   place-items: center;
@@ -538,7 +539,7 @@ input[type='range']::-moz-range-thumb {
 }
 @media (max-width: 640px) {
   .landing {
-    --size: min(33.5vw, 30vh);
+    --size: min(32.4vw, 30vh);
   }
 }
 
@@ -800,6 +801,7 @@ small {
 .panes {
   position: absolute;
   inset: 0;
+  isolation: isolate;
 }
 .pane {
   position: absolute;
@@ -891,6 +893,8 @@ small {
 }
 /* Second windows are for looking through: controls appear when the mouse does. */
 .child .bar {
+  position: absolute;
+  inset: 0 0 auto;
   transition: opacity 0.35s;
 }
 .child:not(.awake) .bar:not(:focus-within) {
@@ -899,8 +903,13 @@ small {
 .child .under {
   transition: translate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-.child:not(.awake) .bar:not(:focus-within) + .under {
-  translate: 0 -54px;
+.child.awake .under,
+.child .bar:focus-within + .under {
+  translate: 0 54px;
+}
+.child.mid.awake .under,
+.child.mid .bar:focus-within + .under {
+  translate: 0 104px;
 }
 .child .hint,
 .child.small .open,

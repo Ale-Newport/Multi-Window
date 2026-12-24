@@ -13,6 +13,7 @@ export class Panes {
   readonly root = h('div', { class: 'panes' });
   private els = new Map<string, HTMLElement>();
   private n = 0;
+  private top = 0;
 
   constructor(
     private e: Engine,
@@ -112,8 +113,9 @@ export class Panes {
       const from = { ...now() };
       const el = ev.currentTarget as HTMLElement;
       el.setPointerCapture(ev.pointerId);
-      this.root.append(this.els.get(id)!);
-      // The last one touched prints on top, like a real window.
+      // The last one touched goes on top, like a real window. Re-inserting the element would do
+      // that too, but it silently ends the pointer capture and drops fast drags.
+      this.els.get(id)!.style.zIndex = String(++this.top);
       this.e.panes = [...this.e.panes.filter((q) => q.id !== id), now()];
       const move = (m: PointerEvent) => this.set(id, apply(m.clientX - ev.clientX, m.clientY - ev.clientY, from));
       const up = () => {

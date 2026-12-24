@@ -184,6 +184,25 @@ describe('loop', () => {
     }
   });
 
+  it('keeps working while its windows move and resize', () => {
+    const b = new Bench(loop, [win('a', 40, 147, 760, 613), win('b', 930, 157, 600, 560)]);
+    b.run(1);
+    b.windows([win('a', 300, 60, 500, 760), win('b', 950, 300, 480, 600)]);
+    expect(b.run(30, () => b.meta.level > 1)).toBe(true);
+  });
+
+  it('lets portals be dragged to another window', () => {
+    const b = new Bench(loop, [win('a', 0, 100, 600, 600), win('b', 900, 100, 600, 600)]);
+    b.run(0.1);
+    const p = b.w.of(Kind.Portal)[0]!;
+    b.drag('portal', p.x, p.y, 1000, 300);
+    b.run(0.1);
+    expect(p.x).toBe(1000);
+    b.windows([win('a', 0, 100, 600, 600), win('b', 950, 100, 600, 600)]);
+    b.run(0.1);
+    expect(p.x).toBeCloseTo(1050);
+  });
+
   it('does not play itself after level one', () => {
     const b = new Bench(loop, [win('a', 60, 110, 1300, 820)]);
     b.act('skip');

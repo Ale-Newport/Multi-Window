@@ -165,8 +165,10 @@ test('Overprint can be won by dragging paper windows', async ({ context }) => {
   const sheets = [...s.aps].sort((a, b) => (a.id < b.id ? -1 : 1));
   // Work out where the sheets should go, then drag them there with the mouse.
   const ok = (v: { x: number; y: number; w: number; h: number }[]) => marks.every((m) => v.reduce((k, r, i) => (m.x > r.x + 4 && m.x < r.x + r.w - 4 && m.y > r.y + 4 && m.y < r.y + r.h - 4 ? k | (1 << i) : k), 0) === m.p && v.every((r) => Math.abs(m.x - r.x) > 6 && Math.abs(m.x - r.x - r.w) > 6 && Math.abs(m.y - r.y) > 6 && Math.abs(m.y - r.y - r.h) > 6));
+  // Moving the first sheet must not bury the handle of the second.
+  const buries = (r: (typeof sheets)[0]) => Math.abs(r.y - sheets[1]!.y) < 40 && r.x < sheets[1]!.x + 100 && r.x + r.w > sheets[1]!.x;
   let plan = sheets;
-  for (let i = 0; i < 2e6 && !ok(plan); i++) plan = sheets.map((r) => ({ ...r, x: s.view.x + 20 + Math.random() * (s.view.w - r.w - 40), y: s.view.y + 130 + Math.random() * (s.view.h - r.h - 140) }));
+  for (let i = 0; i < 2e6 && (!ok(plan) || buries(plan[0]!)); i++) plan = sheets.map((r) => ({ ...r, x: s.view.x + 20 + Math.random() * (s.view.w - r.w - 40), y: s.view.y + 130 + Math.random() * (s.view.h - r.h - 140) }));
   expect(ok(plan)).toBe(true);
   for (const [i, r] of sheets.entries()) {
     const bars = await p.locator('.pane-bar').all();

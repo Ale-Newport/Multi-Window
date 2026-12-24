@@ -52,7 +52,8 @@ export async function place(p: Page, b: { x: number; y: number; w: number; h: nu
   const { windowId } = await cdp.send('Browser.getWindowForTarget');
   await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: b.x, top: b.y, width: b.w, height: b.h } });
   await cdp.detach();
-  await expect.poll(async () => Math.abs((await p.evaluate(() => screenX)) - b.x)).toBeLessThan(3);
+  await expect.poll(() => p.evaluate(() => [screenX, screenY, outerWidth, outerHeight])).toEqual([b.x, b.y, b.w, b.h]);
+  await p.waitForTimeout(100);
 }
 
 export const state = (p: Page): Promise<State> =>
