@@ -34,6 +34,10 @@ test('things can be picked up and thrown', async ({ context }) => {
   const resting = async () => {
     const was = (await state(p)).things;
     await p.waitForTimeout(300);
+    // On a slow machine little may have happened in that time, so count frames as well.
+    await p.evaluate(async () => {
+      for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+    });
     return (await state(p)).things.find((e) => e.k === BALL && was.some((q) => q.id === e.id && Math.hypot(q.x - e.x, q.y - e.y) < 2));
   };
   let found: Awaited<ReturnType<typeof resting>>;

@@ -31,7 +31,9 @@ test('draws something', async ({ page }) => {
   for (const flat of ['', '&flat']) {
     await page.goto(`./?test&exp=drift${flat}`);
     await ready(page);
-    expect(await page.evaluate(() => (window as any).knothole.backendKind)).toBe(flat ? 'canvas2d' : 'webgl2');
+    // Some machines have no WebGL2 at all (Firefox on CI). Where there is, a broken shader must not hide behind the fallback.
+    const gl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+    expect(await page.evaluate(() => (window as any).knothole.backendKind)).toBe(gl && !flat ? 'webgl2' : 'canvas2d');
     await page.waitForTimeout(500);
     const shot = await page.locator('#stage').screenshot();
     // Flat colour compresses to almost nothing; a planetary system does not.
