@@ -38,6 +38,8 @@ npx playwright install
 | Installed Chrome or Edge | `BRANDED=1 npm run test:e2e -- --project=chrome` (or `msedge`) |
 | Software rendering, like CI | `SOFTWARE_GL=1 npm run test:e2e -- --project=chromium` |
 
+Firefox on GitHub's machines has no WebGL2, so there it tests the Canvas 2D version.
+
 One thing is simulated: a window "going to sleep" fakes the page's visibility, because automated browsers always report their pages as visible.
 
 ## Measured performance
