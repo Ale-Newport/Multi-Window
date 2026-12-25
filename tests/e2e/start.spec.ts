@@ -6,7 +6,7 @@ test('the front door explains itself and one click opens the first world', async
   await expect(page.getByText('Every window is a hole in the wall.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open a window' })).toBeVisible();
   await ready(page);
-  expect((await state(page)).aps.filter((a) => a.kind === 'pane')).toHaveLength(2); // the two Os
+  await expect.poll(async () => (await state(page)).aps.filter((a) => a.kind === 'pane').length).toBe(2); // the two Os
   await page.getByRole('button', { name: 'Just look through this one' }).click();
   await expect(page.getByRole('button', { name: /^Drift/ })).toBeVisible();
   await expect.poll(async () => (await state(page)).aps.map((a) => a.kind)).toEqual(['window']);

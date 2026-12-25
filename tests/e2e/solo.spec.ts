@@ -30,10 +30,16 @@ test('the index opens, navigates, and gives focus back', async ({ context }) => 
 
 test('things can be picked up and thrown', async ({ context }) => {
   const p = await open(context, 'exp=tumble');
-  const slow = (s: Awaited<ReturnType<typeof state>>) => s.things.find((e) => e.k === BALL && Math.hypot(e.vx, e.vy) < 8);
-  await expect.poll(async () => !!slow(await state(p)), { timeout: 15_000 }).toBe(true);
+  // At rest means still there a moment later: a ball that was just dropped also starts at zero speed.
+  const resting = async () => {
+    const was = (await state(p)).things;
+    await p.waitForTimeout(300);
+    return (await state(p)).things.find((e) => e.k === BALL && was.some((q) => q.id === e.id && Math.hypot(q.x - e.x, q.y - e.y) < 2));
+  };
+  let found: Awaited<ReturnType<typeof resting>>;
+  await expect.poll(async () => !!(found = await resting()), { timeout: 15_000 }).toBe(true);
+  const ball = found!;
   const s = await state(p);
-  const ball = slow(s) ?? s.things.find((e) => e.k === BALL)!;
   const at = { x: ball.x - s.view.x, y: ball.y - s.view.y };
   await p.mouse.move(at.x, at.y);
   await p.mouse.down();
