@@ -8,7 +8,7 @@ Open a second window and it shows another part of the same world, at exactly the
 
 *Real screenshots of three windows, placed where the browser says each one was. Title bars are drawn in grey.*
 
-Play it at **https://ale-newport.github.io/Multi-Window/** once GitHub Pages is switched on ([how](docs/DEPLOYMENT.md)).
+**[Play it](https://ale-newport.github.io/Multi-Window/)**, then open a second window.
 
 ## What is behind the wall
 
