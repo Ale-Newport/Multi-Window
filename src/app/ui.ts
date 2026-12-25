@@ -44,6 +44,7 @@ export class UI {
   private hudKey = '';
   private cardKey = '';
   private mapKey = '';
+  private nudge: { id: string; x: number; y: number; t: number } | null = null;
   private keys = { x: innerWidth / 2, y: innerHeight / 2, down: false };
   private quietAt = 0;
   private coach: { step: number; seen: Map<string, Rect> } | null = null;
@@ -898,7 +899,10 @@ export class UI {
             const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
             if (!d) return;
             ev.preventDefault();
-            e.arrange(a.win, here().x + d[0]! * 24, here().y + d[1]! * 24);
+            // Count from the last step asked for: a held key repeats faster than windows report back.
+            const last = this.nudge?.id === a.id && performance.now() - this.nudge.t < 600 ? this.nudge : here();
+            this.nudge = { id: a.id, x: last.x + d[0]! * 24, y: last.y + d[1]! * 24, t: performance.now() };
+            e.arrange(a.win, this.nudge.x, this.nudge.y);
           });
         }
         return el;

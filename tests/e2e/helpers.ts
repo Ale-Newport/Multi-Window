@@ -79,12 +79,12 @@ export async function together(pages: Page[]) {
     pages.map((p) =>
       p.evaluate(
         (at) =>
-          new Promise<Record<number, [number, number, number]>>((done) => {
+          new Promise<{ lag: number; at: Record<number, [number, number, number]> }>((done) => {
             const look = () => {
               const t = performance.timeOrigin + performance.now();
               if (t < at) return requestAnimationFrame(look);
               const e = (window as any).knothole;
-              done(Object.fromEntries(e.world.list.map((q: any) => [q.id, [q.rx, q.ry, Math.hypot(q.vx, q.vy)]])));
+              done({ lag: e.frameDt, at: Object.fromEntries(e.world.list.map((q: any) => [q.id, [q.rx, q.ry, Math.hypot(q.vx, q.vy)]])) });
             };
             look();
           }),
@@ -99,15 +99,16 @@ export const agree = (pages: Page[], slack = 4) => expect(() => compare(pages, s
 
 async function compare(pages: Page[], slack: number) {
   const [a, ...rest] = await together(pages);
-  const ids = Object.keys(a!);
+  const ids = Object.keys(a!.at);
   expect(ids.length).toBeGreaterThan(0);
   for (const b of rest) {
-    expect(Object.keys(b)).toEqual(ids);
+    expect(Object.keys(b.at)).toEqual(ids);
+    // Each window shows its latest frame, which on a slow machine can be old.
+    const late = 0.04 + (a!.lag + b.lag - 2 / 60) * 1.5;
     for (const id of ids) {
-      const [x, y, v] = a![Number(id)]!;
-      const [u, w] = b[Number(id)]!;
-      // Two windows may draw up to two frames apart.
-      expect(Math.hypot(x - u, y - w), `thing ${id}`).toBeLessThan(slack + v * 0.04);
+      const [x, y, v] = a!.at[Number(id)]!;
+      const [u, w] = b.at[Number(id)]!;
+      expect(Math.hypot(x - u, y - w), `thing ${id}`).toBeLessThan(slack + v * late);
     }
   }
 }

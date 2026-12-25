@@ -30,9 +30,10 @@ test('the index opens, navigates, and gives focus back', async ({ context }) => 
 
 test('things can be picked up and thrown', async ({ context }) => {
   const p = await open(context, 'exp=tumble');
-  await p.waitForTimeout(1500);
+  const slow = (s: Awaited<ReturnType<typeof state>>) => s.things.find((e) => e.k === BALL && Math.hypot(e.vx, e.vy) < 8);
+  await expect.poll(async () => !!slow(await state(p)), { timeout: 15_000 }).toBe(true);
   const s = await state(p);
-  const ball = s.things.find((e) => e.k === BALL)!;
+  const ball = slow(s) ?? s.things.find((e) => e.k === BALL)!;
   const at = { x: ball.x - s.view.x, y: ball.y - s.view.y };
   await p.mouse.move(at.x, at.y);
   await p.mouse.down();
