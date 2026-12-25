@@ -1,4 +1,4 @@
-import { now } from '../core/clock';
+import { uptime } from '../core/clock';
 import type { Registry } from './registry';
 
 /**
@@ -84,7 +84,7 @@ export class ElderElection implements Election {
   isHost = false;
   onchange: ((host: boolean) => void) | null = null;
   private eligible = false;
-  private since = now();
+  private since = uptime();
   constructor(
     private reg: Registry,
     tick = 250,
@@ -94,7 +94,7 @@ export class ElderElection implements Election {
   }
   setEligible(eligible: boolean) {
     this.eligible = eligible;
-    this.since = now();
+    this.since = uptime();
     this.check();
   }
   usurp() {
@@ -102,7 +102,7 @@ export class ElderElection implements Election {
   }
   private check() {
     // Give existing windows a moment to answer "hello" before assuming we are alone.
-    if (this.eligible && !this.isHost && now() - this.since < 200) return;
+    if (this.eligible && !this.isHost && uptime() - this.since < 200) return;
     const elder = this.reg.all().find((q) => q.p.visible);
     const host = this.eligible && elder?.p.id === this.reg.me.id;
     if (host === this.isHost) return;

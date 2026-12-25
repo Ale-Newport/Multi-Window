@@ -60,6 +60,22 @@ describe('registry', () => {
     expect(a.reg.peers.has('c')).toBe(false);
   });
 
+  it.each([['forwards', 3_600_000], ['back', -3_600_000]])('keeps every window when the system clock is set %s', async (_, step) => {
+    const wire = new Wire();
+    const [a, b] = [node(wire, 'a', 0), node(wire, 'b', 1)];
+    [a, b].forEach((n) => n.reg.start());
+    let left = 0;
+    a.reg.on((e) => void (left += e === 'leave' ? 1 : 0));
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.setSystemTime(Date.now() + step);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(left).toBe(0);
+    // And a real crash is still noticed.
+    b.bus.muted = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(a.reg.peers.has('b')).toBe(false);
+  });
+
   it('is patient with throttled background windows', async () => {
     const wire = new Wire();
     const a = node(wire, 'a', 0);

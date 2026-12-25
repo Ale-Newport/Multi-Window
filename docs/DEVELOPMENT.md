@@ -27,9 +27,9 @@ npx playwright install
 
 ## Tests
 
-**Unit** (`tests/unit`, 82 tests). Everything below the interface runs without a browser: room geometry, zoom detection, replication with lost messages, registry timeouts, elections, portals, collisions. The games are *played*: every Loop cup is filled using only drags, and dozens of generated Overprint and Long Light levels are checked against their solutions.
+**Unit** (`tests/unit`, 84 tests). Everything below the interface runs without a browser: room geometry, zoom detection, replication with lost messages, registry timeouts, elections, portals, collisions. The games are *played*: every Loop cup is filled using only drags, and dozens of generated Overprint and Long Light levels are checked against their solutions.
 
-**Browser** (`tests/e2e`). Real windows, opened with the real button. Among other things: throwing a ball from one window into another, shaking a window, a crashed host, a hung host, a cut message link, eight windows at once, four windows reloading together, blocked pop-ups, damaged or missing storage, two monitors, keyboard-only use, six screen sizes, and axe accessibility checks on every screen. Any uncaught error in any window fails the test.
+**Browser** (`tests/e2e`). Real windows, opened with the real button. Among other things: throwing a ball from one window into another, shaking a window, a crashed host, a hung host, a cut message link, a system clock set back or forwards an hour, eight windows at once, four windows reloading together, blocked pop-ups, damaged or missing storage, two monitors, keyboard-only use, six screen sizes, and axe accessibility checks on every screen. Any uncaught error in any window fails the test.
 
 | | |
 | --- | --- |

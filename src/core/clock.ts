@@ -17,3 +17,11 @@ export function now(): number {
   }
   return p + offset;
 }
+
+/**
+ * Milliseconds that only ever go forward, for "how long since…" inside one page.
+ *
+ * now() follows the system clock, which can be set back or jump ahead (time sync, waking from
+ * sleep). Measured with that, a silence can look hours long, or like it has not begun yet.
+ */
+export const uptime = (): number => performance.now();

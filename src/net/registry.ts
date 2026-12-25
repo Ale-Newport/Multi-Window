@@ -1,4 +1,4 @@
-import { now } from '../core/clock';
+import { uptime } from '../core/clock';
 import { sameRect } from '../core/math';
 import type { Bus } from './bus';
 import type { Presence } from './protocol';
@@ -70,7 +70,7 @@ export class Registry {
 
   start() {
     this.bus.send({ type: 'hello', from: this.me.id, p: this.me });
-    this.lastSent = now();
+    this.lastSent = uptime();
     this.timer = setInterval(() => this.beat(), HEARTBEAT);
   }
 
@@ -87,17 +87,17 @@ export class Registry {
   /** Publish my presence now. Callers coalesce to at most once per frame. */
   announce() {
     this.touch(this.me);
-    this.lastSent = now();
+    this.lastSent = uptime();
     this.bus.send({ type: 'here', from: this.me.id, p: this.me });
   }
 
   private beat() {
-    if (now() - this.lastSent > HEARTBEAT * 0.8) this.announce();
+    if (uptime() - this.lastSent > HEARTBEAT * 0.8) this.announce();
     void this.sweep();
   }
 
   private touch(p: Presence) {
-    const t = now();
+    const t = uptime();
     const prev = this.peers.get(p.id);
     if (!prev) {
       this.peers.set(p.id, { p: structuredClone(p), seen: t, vx: 0, vy: 0, movedAt: 0 });
@@ -156,7 +156,7 @@ export class Registry {
   }
 
   /** Remove windows that died without saying goodbye. */
-  async sweep(t = now()) {
+  async sweep(t = uptime()) {
     if (this.sweeping) return;
     const quiet = [...this.peers.values()].filter((q) => q.p.id !== this.me.id && t - q.seen > STALE_VISIBLE);
     if (!quiet.length) return;
@@ -185,6 +185,6 @@ export class Registry {
 
   velocity(id: string): { vx: number; vy: number } {
     const q = this.peers.get(id);
-    return q && now() - q.movedAt < 90 ? { vx: q.vx, vy: q.vy } : { vx: 0, vy: 0 };
+    return q && uptime() - q.movedAt < 90 ? { vx: q.vx, vy: q.vy } : { vx: 0, vy: 0 };
   }
 }

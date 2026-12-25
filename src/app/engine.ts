@@ -1,5 +1,5 @@
 import { Audio } from '../audio/audio';
-import { now } from '../core/clock';
+import { now, uptime } from '../core/clock';
 import { clamp, contains, cx, cy, damp, inset, sameRect, smooth, union, type Rect } from '../core/math';
 import { clearAll, load, save } from '../core/store';
 import { EXPERIENCES, byId } from '../experiences';
@@ -91,7 +91,7 @@ export class Engine {
   private lastFull = 0;
   private lastSave = 0;
   private lastHeard = 0;
-  private lastPointer = now();
+  private lastPointer = uptime();
   private lastMeta = '';
   private apKey = '';
   private known = new Set<string>();
@@ -199,20 +199,24 @@ export class Engine {
         // A newcomer needs the whole picture straight away.
         if (this.isHost) this.snapshot(true, p.id);
       }
+      if (e === 'join' && this.guessed && p.born < this.me.born) this.place = this.besideOthers();
       if (e === 'leave') this.emit({ type: 'left', p });
       this.emit({ type: 'windows' });
     });
 
     reg.start();
     bus.send({ type: 'want', from: this.me.id });
-    this.lastHeard = now();
+    this.lastHeard = uptime();
     this.election.onchange = (host) => this.hostChanged(host);
 
     // Others answer within a few milliseconds; wait so the print we pick is free.
     await new Promise((r) => setTimeout(r, 60));
     this.me.print = this.uniquePrint();
     save('print', this.me.print, 'session');
-    if (this.settings.manual) this.place ??= this.besideOthers();
+    if (this.settings.manual && !this.place) {
+      this.place = this.besideOthers();
+      this.guessed = true;
+    }
     reg.announce();
     this.election.setEligible(this.me.visible);
 
@@ -241,7 +245,7 @@ export class Engine {
     this.reg.announce();
     this.election.setEligible(visible);
     this.last = 0;
-    this.lastHeard = now();
+    this.lastHeard = uptime();
     this.emit({ type: 'windows' });
   };
   private onHide = () => {
@@ -294,7 +298,7 @@ export class Engine {
       this.sim?.dispose?.();
       this.sim = null;
       this.sender.reset();
-      this.lastHeard = now();
+      this.lastHeard = uptime();
       this.bus.send({ type: 'want', from: this.me.id });
     }
     this.emit({ type: 'host' });
@@ -367,7 +371,7 @@ export class Engine {
     const s: Saved = { v: SAVE_VERSION, at: now(), meta: this.world.meta, rows: this.world.pack() };
     save(`world:${this.exp.id}`, s);
     save('last', this.exp.id);
-    this.lastSave = now();
+    this.lastSave = uptime();
   }
 
   private restore(exp: Experience, maxAge: number): boolean {
@@ -385,7 +389,7 @@ export class Engine {
 
   /** Pointer and button input from this window. */
   input(input: Input) {
-    if (input.kind === 'pointer') this.lastPointer = now();
+    if (input.kind === 'pointer') this.lastPointer = uptime();
     this.accept(this.me.id, input);
     // Pointer positions go to everyone: things in every window look at the cursor.
     this.bus.send({ type: 'input', from: this.me.id, input });
@@ -406,7 +410,7 @@ export class Engine {
       if (input.phase === 'up' || input.phase === 'leave') p.down = false;
       this.pointers.set(from, p);
       if (input.phase === 'leave') this.pointers.delete(from);
-      this.lastPointer = t;
+      this.lastPointer = uptime();
       this.peeked = this.peeked && t - (this.peek?.t ?? 0) < 60_000;
     }
     if (this.isHost) {
@@ -427,7 +431,7 @@ export class Engine {
 
   private knocked(x: number, y: number) {
     this.outbox.push({ k: 'ring', x, y, c: Ink.Line, n: 0, snd: 'knock' });
-    if (this.peek && now() - this.peek.t < PEEK_S * 1000) return;
+    if (this.peek && Math.abs(now() - this.peek.t) < PEEK_S * 1000) return;
     this.peek = { t: now() + 350 };
     this.peeked = true;
   }
@@ -485,6 +489,7 @@ export class Engine {
     else this.bus.send({ type: 'place', from: this.me.id, to: id, x, y });
   }
   private moveTo(x: number, y: number) {
+    this.guessed = false;
     this.place = { x, y };
     save('place', this.place, 'session');
   }
@@ -497,6 +502,8 @@ export class Engine {
     }
     return { x, y: 0 };
   }
+  /** My spot was picked before everybody had answered, so it may still be on top of someone. */
+  private guessed = false;
   private besideOthers() {
     const others = this.reg.all().filter((q) => q.p.id !== this.me.id && q.p.visible);
     if (!others.length) return { x: 0, y: 0 };
@@ -625,7 +632,7 @@ export class Engine {
 
   private receive(m: Snapshot) {
     if (m.term < this.term || (this.isHost && m.term === this.term)) return;
-    this.lastHeard = now();
+    this.lastHeard = uptime();
     const isNew = m.epoch !== this.epoch || m.exp !== this.exp.id;
     if ((isNew || m.term > this.term) && !m.full) {
       // Joined mid-stream: a delta means nothing without the picture it changes.
@@ -670,6 +677,8 @@ export class Engine {
     const ms = this.last ? ts - this.last : 16;
     this.last = ts;
     this.quality.frame(ms);
+    // This page was itself asleep: it cannot say whether the host was silent.
+    if (ms > 1000) this.lastHeard = uptime();
     const dt = Math.min(0.1, Math.max(0.001, ms / 1000));
     this.frameDt = dt;
     try {
@@ -689,6 +698,7 @@ export class Engine {
 
   private tick(dt: number) {
     const t = now();
+    const up = uptime();
     if (this.sample()) this.reg.announce();
     this.rebuildSpace();
     this.chooseSpeaker();
@@ -711,25 +721,25 @@ export class Engine {
         e.ra = e.a + e.w * this.acc;
       }
       // Nobody has touched anything for a while. Somebody gets curious.
-      if (!this.peeked && this.exp.kind === 'world' && t - this.lastPointer > 45_000 && !this.reduced) this.knocked(cx(this.bounds), cy(this.bounds));
+      if (!this.peeked && this.exp.kind === 'world' && up - this.lastPointer > 45_000 && !this.reduced) this.knocked(cx(this.bounds), cy(this.bounds));
       if (this.outbox.length) {
         const list = this.outbox;
         this.outbox = [];
         this.show(list);
         if (this.reg.peers.size > 1) this.bus.send({ type: 'fx', from: this.me.id, list });
       }
-      if (this.reg.peers.size > 1 && t - this.lastSnap >= SNAP_MS - 4) {
-        const full = t - this.lastFull > FULL_MS;
-        if (full) this.lastFull = t;
+      if (this.reg.peers.size > 1 && up - this.lastSnap >= SNAP_MS - 4) {
+        const full = up - this.lastFull > FULL_MS;
+        if (full) this.lastFull = up;
         this.snapshot(full);
-        this.lastSnap = t;
+        this.lastSnap = up;
       }
-      if (t - this.lastSave > SAVE_MS) this.persist();
+      if (up - this.lastSave > SAVE_MS) this.persist();
     } else {
       this.receiver.advance(this.world, t, dt);
       // The host is alive (it still holds the lock) but silent: a frozen or suspended page.
-      if (this.me.visible && t - this.lastHeard > 2600) {
-        this.lastHeard = t + Math.random() * 900;
+      if (this.me.visible && up - this.lastHeard > 2600) {
+        this.lastHeard = up + Math.random() * 900;
         this.election.usurp();
       }
     }

@@ -1,5 +1,5 @@
 import { cx, cy, clamp, sameRect, union, type Rect } from '../core/math';
-import { now } from '../core/clock';
+import { uptime } from '../core/clock';
 import { load, save } from '../core/store';
 import { EXPERIENCES } from '../experiences';
 import type { Hud } from '../experiences/types';
@@ -916,7 +916,7 @@ export class UI {
   /** If this page sits on top of a sibling that just went to sleep, it is a tab, not a window. */
   private checkTab() {
     const { e } = this;
-    const twin = e.reg.all().find((q) => q.p.id !== e.me.id && !q.p.visible && sameRect(q.p.frame, e.me.frame, 1) && now() - q.seen < 5000);
+    const twin = e.reg.all().find((q) => q.p.id !== e.me.id && !q.p.visible && sameRect(q.p.frame, e.me.frame, 1) && uptime() - q.seen < 5000);
     if (twin && !load('tabhint', false, 'session')) {
       save('tabhint', true, 'session');
       this.toast('This is a tab, so it shares one hole with the tab next to it. Drag it out of the tab strip and it becomes a window of its own.');

@@ -49,7 +49,7 @@ export function steer(e: { x: number; y: number; vx: number; vy: number }, moons
 class BlinkSim implements Sim {
   private seenIn = '';
   private coverAt = 0;
-  private started = 0;
+  private age = 0; // seconds into the round
   private tick = 0;
 
   constructor(
@@ -66,7 +66,7 @@ class BlinkSim implements Sim {
     const { w, arena, rand, aps } = this.c;
     for (const e of [...w.list]) w.remove(e.id);
     Object.assign(w.meta, { state, score: 0, best: load('best:blink', 0), record: false, combo: 1, top: 1, blind: 0, embers: 0 } satisfies Omit<Meta, 'cover'>);
-    this.started = this.c.t;
+    this.age = 0;
     this.seenIn = '';
     this.measure();
     for (let i = 0; i < 3; i++) {
@@ -93,7 +93,7 @@ class BlinkSim implements Sim {
   }
 
   reshape() {
-    if (this.c.t - this.coverAt > 0.25) this.measure();
+    if (Math.abs(this.c.t - this.coverAt) > 0.25) this.measure();
   }
   private measure() {
     this.coverAt = this.c.t;
@@ -101,13 +101,14 @@ class BlinkSim implements Sim {
   }
 
   private speed() {
-    const { arena, t, relaxed } = this.c;
+    const { arena, relaxed } = this.c;
     const base = Math.hypot(arena.w, arena.h) / START;
-    const age = this.m.state === 'play' ? t - this.started : 0;
+    const age = this.m.state === 'play' ? this.age : 0;
     return base * (relaxed ? 0.55 : 0.8) * Math.min(2.4, 1 + age * (relaxed ? 0.004 : 0.011));
   }
 
   step(dt: number) {
+    this.age += dt;
     const { w, aps, arena, pointers, fx, t, relaxed } = this.c;
     const m = this.m;
     const e = w.of(Kind.Comet)[0];

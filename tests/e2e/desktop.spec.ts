@@ -146,6 +146,28 @@ test('a hung host is overruled, and steps down when it wakes', async ({ context 
   await agree([a, b], 6);
 });
 
+for (const [way, step] of [['back', -3_600_000], ['forwards', 3_600_000]] as const)
+  test(`the world carries on when the system clock is set ${way} an hour`, async ({ context }) => {
+    const a = await open(context, 'exp=shoal');
+    await place(a, { x: 20, y: 20, w: 700, h: 600 });
+    const b = await openWindow(a, { x: 800, y: 100, w: 500, h: 500 });
+    await agree([a, b]);
+    const term = (await state(a)).term;
+    for (const p of [a, b])
+      await p.evaluate((ms) => {
+        const real = Date.now.bind(Date);
+        Date.now = () => real() + ms;
+      }, step);
+    await a.waitForTimeout(4000); // longer than it takes to give up on a silent host
+    await agree([a, b]);
+    // Nobody had to take over, and the followers still hear from the host.
+    expect((await state(a)).term).toBe(term);
+    const heard = () => a.evaluate(() => (window as any).knothole.stats.snaps);
+    const before = await heard();
+    await a.waitForTimeout(1000);
+    expect(await heard()).toBeGreaterThan(before + 5);
+  });
+
 test('a cut link heals: one host, same things, nothing doubled', async ({ context }) => {
   const a = await open(context, 'exp=tumble');
   const b = await openWindow(a);
@@ -275,6 +297,22 @@ test('windows can be arranged by hand on the map', async ({ context }) => {
   await a.keyboard.press('Escape');
   const c = await openWindow(a);
   await expect.poll(async () => (await state(c)).view.x).toBe(x0 + 120 + (await state(b)).view.w + 16);
+});
+
+test('a window that hears from the others late still finds a free spot', async ({ context }) => {
+  const a = await open(context);
+  await a.locator('#stage').focus();
+  await a.keyboard.press('h');
+  await a.getByLabel('Arrange windows by hand').check();
+  await a.keyboard.press('Escape');
+  const w = (await state(a)).view.w;
+  // The first window is too busy to answer until the new one has settled down alone.
+  await a.evaluate(() => ((window as any).knothole.bus.muted = true));
+  const b = await open(context, 'w=1');
+  await b.waitForTimeout(1200);
+  expect((await state(b)).view.x).toBe(0);
+  await a.evaluate(() => ((window as any).knothole.bus.muted = false));
+  await expect.poll(async () => (await state(b)).view.x).toBe(w + 16);
 });
 
 test('sound runs in exactly one window', async ({ context }) => {
