@@ -32,5 +32,10 @@
   },
   "overrides": {
     "playwright-core": "$@playwright/test"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ale-Newport/Multi-Window.git"
+  },
+  "homepage": "https://ale-newport.github.io/Multi-Window/"
 }

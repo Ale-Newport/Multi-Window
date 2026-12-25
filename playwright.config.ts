@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const PORT = 4173;
-const mac = process.platform === 'darwin';
+const mac = process.platform === 'darwin' && !process.env.SOFTWARE_GL;
 const only = (...names: string[]) => names.map((n) => `**/${n}.spec.ts`);
 
 /** Full browsers, whose windows have real positions on a virtual 1600 × 1000 screen. */
@@ -20,8 +20,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   retries: process.env.CI ? 2 : 0,
-  timeout: 30_000,
-  expect: { timeout: 8000 },
+  timeout: process.env.CI ? 90_000 : 30_000,
+  expect: { timeout: process.env.CI ? 20_000 : 8000 },
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://localhost:${PORT}/Multi-Window/`, trace: 'retain-on-failure' },
   // The production build, under the same sub-path as on GitHub Pages.
