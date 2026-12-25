@@ -1,4 +1,4 @@
-import { act, agree, expect, hosts, open, openWindow, place, ready, state, test } from './helpers';
+import { act, agree, expect, hosts, open, openWindow, place, ready, state, test, patience } from './helpers';
 
 // Needs a desktop with real window positions. Playwright's Chromium provides one.
 
@@ -61,7 +61,7 @@ test('Loop pours balls through portals into another window', async ({ context })
   await place(a, { x: 20, y: 40, w: 760, h: 760 });
   const b = await openWindow(a, { x: 950, y: 160, w: 560, h: 600 });
   await a.keyboard.press('6');
-  await expect.poll(async () => (await state(b)).meta.caught, { timeout: 20_000 }).toBeGreaterThan(2);
+  await expect.poll(async () => (await state(b)).meta.caught, { timeout: 20_000 * patience }).toBeGreaterThan(2);
   const s = await state(b);
   const cup = s.things.find((e) => e.k === 17)!;
   const [mine] = [(await state(a)).view];
@@ -134,10 +134,10 @@ test('a hung host is overruled, and steps down when it wakes', async ({ context 
   const a = await open(context, 'exp=tumble');
   const b = await open(context, 'w=1');
   expect((await state(a)).host).toBe(true);
-  const hang = a.evaluate(() => {
-    for (const end = performance.now() + 7000; performance.now() < end; );
-  });
-  await expect.poll(async () => (await state(b)).host, { timeout: 6500 }).toBe(true);
+  const hang = a.evaluate((ms) => {
+    for (const end = performance.now() + ms; performance.now() < end; );
+  }, 7000 * patience);
+  await expect.poll(async () => (await state(b)).host, { timeout: 6500 * patience }).toBe(true);
   await hang;
   await expect.poll(() => hosts([a, b])).toBe(1);
   await b.waitForTimeout(3000);
@@ -164,8 +164,8 @@ for (const [way, step] of [['back', -3_600_000], ['forwards', 3_600_000]] as con
     expect((await state(a)).term).toBe(term);
     const heard = () => a.evaluate(() => (window as any).knothole.stats.snaps);
     const before = await heard();
-    await a.waitForTimeout(1000);
-    expect(await heard()).toBeGreaterThan(before + 5);
+    // One update per frame at most, so how long this takes depends on the machine. Stopped is stopped, though.
+    await expect.poll(heard).toBeGreaterThan(before + 5);
   });
 
 test('a cut link heals: one host, same things, nothing doubled', async ({ context }) => {
@@ -176,7 +176,7 @@ test('a cut link heals: one host, same things, nothing doubled', async ({ contex
   await mute(true);
   await a.waitForTimeout(6000);
   await mute(false);
-  await expect.poll(() => hosts([a, b]), { timeout: 12_000 }).toBe(1);
+  await expect.poll(() => hosts([a, b]), { timeout: 12_000 * patience }).toBe(1);
   await a.waitForTimeout(3000);
   for (const p of [a, b]) {
     const s = await state(p);
@@ -223,9 +223,9 @@ test('all windows reloading at once end up in the same world', async ({ context 
 test('eight windows open and close in a hurry', async ({ context }) => {
   const a = await open(context);
   const kids = await Promise.all(Array.from({ length: 7 }, () => open(context, 'w=1')));
-  for (const p of [a, kids[3]!]) await expect.poll(async () => (await state(p)).aps.length, { timeout: 15_000 }).toBe(8);
+  for (const p of [a, kids[3]!]) await expect.poll(async () => (await state(p)).aps.length, { timeout: 15_000 * patience }).toBe(8);
   await Promise.all(kids.slice(1).map((k) => k.close()));
-  await expect.poll(async () => (await state(a)).aps.length, { timeout: 15_000 }).toBe(2);
+  await expect.poll(async () => (await state(a)).aps.length, { timeout: 15_000 * patience }).toBe(2);
   await expect.poll(() => hosts([a, kids[0]!])).toBe(1);
   await agree([a, kids[0]!]);
 });
@@ -249,7 +249,7 @@ test('the follower window chases its creature', async ({ context }) => {
     .poll(async () => {
       spots.add(await f.evaluate(() => `${screenX},${screenY}`));
       return spots.size;
-    }, { timeout: 10_000 })
+    }, { timeout: 10_000 * patience })
     .toBeGreaterThan(4);
   await f.getByRole('button', { name: 'Hold still' }).click();
   await f.waitForTimeout(300);

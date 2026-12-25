@@ -29,6 +29,9 @@ export const test = base.extend<{ problems: string[] }>({
 });
 export { expect };
 
+/** CI draws without a graphics card, at about five frames a second: the same things happen, later. */
+export const patience = process.env.CI ? 4 : 1;
+
 export const ready = (p: Page) => p.waitForFunction(() => (window as any).knothole?.epoch > 0);
 
 export async function open(ctx: BrowserContext, query = 'exp=drift'): Promise<Page> {
@@ -95,7 +98,7 @@ export async function together(pages: Page[]) {
 }
 
 /** Bounces reach the other windows a couple of frames late, so allow a second look. */
-export const agree = (pages: Page[], slack = 4) => expect(() => compare(pages, slack)).toPass({ timeout: 6000 });
+export const agree = (pages: Page[], slack = 4) => expect(() => compare(pages, slack)).toPass({ timeout: 6000 * patience });
 
 async function compare(pages: Page[], slack: number) {
   const [a, ...rest] = await together(pages);

@@ -1,4 +1,4 @@
-import { act, expect, open, ready, state, test } from './helpers';
+import { act, expect, open, ready, state, test, patience } from './helpers';
 
 const BALL = 1;
 
@@ -41,7 +41,7 @@ test('things can be picked up and thrown', async ({ context }) => {
     return (await state(p)).things.find((e) => e.k === BALL && was.some((q) => q.id === e.id && Math.hypot(q.x - e.x, q.y - e.y) < 2));
   };
   let found: Awaited<ReturnType<typeof resting>>;
-  await expect.poll(async () => !!(found = await resting()), { timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => !!(found = await resting()), { timeout: 15_000 * patience }).toBe(true);
   const ball = found!;
   const s = await state(p);
   const at = { x: ball.x - s.view.x, y: ball.y - s.view.y };
@@ -160,7 +160,7 @@ test("Don't Blink can be started, lost and played again", async ({ context }) =>
     const e = (window as any).knothole;
     e.panes = e.panes.map((q: any, i: number) => ({ ...q, x: i ? innerWidth - 50 : 0, y: innerHeight - 50, w: 50, h: 50 }));
   });
-  await expect(p.getByRole('heading', { name: /You blinked/ })).toBeVisible({ timeout: 20_000 });
+  await expect(p.getByRole('heading', { name: /You blinked/ })).toBeVisible({ timeout: 20_000 * patience });
   await p.getByRole('button', { name: 'Play again' }).click();
   await expect(p.getByRole('heading', { name: /You blinked/ })).toBeHidden();
   expect((await state(p)).meta.state).toBe('play');
@@ -194,13 +194,13 @@ test('Overprint can be won by dragging paper windows', async ({ context }) => {
       break;
     }
   }
-  await expect.poll(async () => (await state(p)).meta.level, { timeout: 6000 }).toBe(2);
+  await expect.poll(async () => (await state(p)).meta.level, { timeout: 6000 * patience }).toBe(2);
   expect((await state(p)).meta.score).toBeGreaterThan(0);
 });
 
 test('Loop level one runs by itself and then moves on', async ({ context }) => {
   const p = await open(context, 'exp=loop');
-  await expect.poll(async () => (await state(p)).meta.level, { timeout: 30_000 }).toBe(2);
+  await expect.poll(async () => (await state(p)).meta.level, { timeout: 30_000 * patience }).toBe(2);
 });
 
 test('a creation can be shared by link', async ({ context, browser, problems }) => {

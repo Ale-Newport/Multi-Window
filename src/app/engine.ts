@@ -678,7 +678,7 @@ export class Engine {
     this.last = ts;
     this.quality.frame(ms);
     // This page was itself asleep: it cannot say whether the host was silent.
-    if (ms > 1000) this.lastHeard = uptime();
+    if (ms > 2000) this.lastHeard = uptime();
     const dt = Math.min(0.1, Math.max(0.001, ms / 1000));
     this.frameDt = dt;
     try {

@@ -27,12 +27,18 @@ jobs:
       - run: npm test
 
   browsers:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          # Tests run one at a time, because they measure motion. Chromium has the most, so it gets two machines.
+          - { browser: chromium, shard: 1/2, name: chromium-1 }
+          - { browser: chromium, shard: 2/2, name: chromium-2 }
+          - { browser: firefox, shard: 1/1, name: firefox }
+          - { browser: webkit, shard: 1/1, name: webkit }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,11 +47,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:e2e -- --project=${{ matrix.browser }}
+      - run: npm run test:e2e -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-${{ matrix.browser }}
+          name: playwright-${{ matrix.name }}
           path: playwright-report/
           retention-days: 7
 

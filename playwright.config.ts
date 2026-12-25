@@ -18,9 +18,9 @@ const desktop = (channel: string) => ({
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
+  workers: process.env.CI ? 1 : 4,
   retries: process.env.CI ? 2 : 0,
-  timeout: process.env.CI ? 90_000 : 30_000,
+  timeout: process.env.CI ? 180_000 : 30_000,
   expect: { timeout: process.env.CI ? 20_000 : 8000 },
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://localhost:${PORT}/Multi-Window/`, trace: 'retain-on-failure' },
